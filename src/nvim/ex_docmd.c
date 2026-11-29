@@ -6762,6 +6762,10 @@ static void ex_copymove(exarg_T *eap)
     return;
   }
   get_flags(eap);
+  if (*eap->arg) {
+    semsg(_(e_trailing_arg), eap->arg);
+    return;
+  }
 
   // move or copy lines from 'eap->line1'-'eap->line2' to below line 'n'
   if (n == MAXLNUM || n < 0 || n > curbuf->b_ml.ml_line_count) {
@@ -7045,6 +7049,9 @@ static void ex_redraw(exarg_T *eap)
   } else if (Visual.active) {
     redraw_curbuf_later(UPD_INVERTED);
   }
+  if (State != MODE_HITRETURN) {
+    need_wait_return = false;  // No need to wait after an intentional redraw.
+  }
   const bool redrawn = update_screen() == OK;
   if (need_maketitle) {
     maketitle();
@@ -7056,9 +7063,6 @@ static void ex_redraw(exarg_T *eap)
     // Reset msg_didout, so that a message that's there is overwritten.
     msg_didout = false;
     msg_col = 0;
-
-    // No need to wait after an intentional redraw.
-    need_wait_return = false;
   }
 
   ui_flush();
