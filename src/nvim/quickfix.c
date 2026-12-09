@@ -2346,8 +2346,12 @@ static int qf_get_fnum(qf_list_T *qfl, char *directory, char *fname)
     buf = qf_last_bufref.br_buf;
     xfree(ptr.data);
   } else {
-    xfree(qf_last_bufname);
+    // buflist_new() may trigger autocommands that run a quickfix command,
+    // don't leave a pointer to freed memory.
+    XFREE_CLEAR(qf_last_bufname);
     buf = buflist_new(bufname.data, NULL, 0, BLN_NOOPT);
+    // An autocommand may have set the cached name.
+    xfree(qf_last_bufname);
     qf_last_bufname = (bufname.data == ptr.data)
                       ? bufname.data : xmemdupz(bufname.data, bufname.size);
     set_bufref(&qf_last_bufref, buf);
@@ -3032,6 +3036,10 @@ static int qf_jump_edit_buffer(qf_info_T *qi, qfline_T *qf_ptr, int forceit, int
     return QF_ABORT;
   }
 
+  // Check if the list was changed.  The pointers may happen to be identical,
+  // thus also check qf_changedtick.  Autocommands may have moved the lists
+  // in the stack, get the current list again.
+  qfl = qf_get_curlist(qi);
   if (old_qf_curlist != qi->qf_curlist
       || old_changetick != qfl->qf_changedtick
       || !is_qf_entry_present(qfl, qf_ptr)) {
@@ -3163,6 +3171,8 @@ static int qf_jump_open_window(qf_info_T *qi, qfline_T *qf_ptr, bool newwin, boo
       return FAIL;
     }
   }
+  // Autocommands may have moved the lists in the stack.
+  qfl = qf_get_curlist(qi);
   if (old_qf_curlist != qi->qf_curlist
       || old_changetick != qfl->qf_changedtick
       || !is_qf_entry_present(qfl, qf_ptr)) {
@@ -3188,6 +3198,8 @@ static int qf_jump_open_window(qf_info_T *qi, qfline_T *qf_ptr, bool newwin, boo
       return FAIL;
     }
   }
+  // Autocommands may have moved the lists in the stack.
+  qfl = qf_get_curlist(qi);
   if (old_qf_curlist != qi->qf_curlist
       || old_changetick != qfl->qf_changedtick
       || !is_qf_entry_present(qfl, qf_ptr)) {
@@ -3333,6 +3345,8 @@ failed:
   }
 theend:
   if (qi != NULL) {
+    // Autocommands may have moved the lists in the stack.
+    qfl = qf_get_curlist(qi);
     qfl->qf_ptr = qf_ptr;
     qfl->qf_index = qf_index;
   }
