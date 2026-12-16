@@ -147,7 +147,6 @@ jobs:
             { runner: ubuntu-24.04, os: ubuntu, flavor: tsan, cc: clang, flags: -D ENABLE_TSAN=ON },
             { runner: ubuntu-24.04, os: ubuntu, flavor: release, cc: gcc, flags: -D CMAKE_BUILD_TYPE=Release -D ENABLE_TRANSLATIONS=ON },
             { runner: ubuntu-24.04-arm, os: ubuntu, flavor: arm, cc: clang, flags: -D CMAKE_BUILD_TYPE=RelWithDebInfo },
-            { runner: macos-15-intel, os: macos, flavor: intel, cc: clang, flags: -D CMAKE_FIND_FRAMEWORK=NEVER, deps_flags: -D CMAKE_FIND_FRAMEWORK=NEVER },
             { runner: macos-26, os: macos, flavor: arm, cc: clang, flags: -D CMAKE_FIND_FRAMEWORK=NEVER, deps_flags: -D CMAKE_FIND_FRAMEWORK=NEVER },
             { runner: ubuntu-24.04, os: ubuntu, flavor: puc-lua, cc: gcc, deps_flags: -D USE_BUNDLED_LUAJIT=OFF -D USE_BUNDLED_LUA=ON, flags: -D PREFER_LUA=ON },
           ]
@@ -284,7 +283,12 @@ jobs:
 
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
-          version: 0.17.1
+          use-cache: false
+      - uses: actions/cache@v6.1.0
+        # zig version = minimum_zig_version (build.zig.zon).
+        with:
+          path: .zig-cache # ZIG_GLOBAL_CACHE_DIR (set by setup-zig).
+          key: ${{ github.job }}-${{ hashFiles('build.zig.zon') }}
       - run: sudo apt-get install -y inotify-tools
 
       - run: zig fmt --check . # run first, otherwise it will descend into zig-pkg..
@@ -312,7 +316,12 @@ jobs:
 
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
-          version: 0.17.1
+          use-cache: false
+      - uses: actions/cache@v6.1.0
+        # zig version = minimum_zig_version (build.zig.zon).
+        with:
+          path: .zig-cache # ZIG_GLOBAL_CACHE_DIR (set by setup-zig).
+          key: ${{ github.job }}-${{ hashFiles('build.zig.zon') }}
 
       - run: mkdir -p build/ # build/ is used for shared log paths, see global ENV defs
       - run: zig build $OPTS test_nlua0
@@ -331,7 +340,12 @@ jobs:
 
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
-          version: 0.17.1
+          use-cache: false
+      - uses: actions/cache@v6.1.0
+        # zig version = minimum_zig_version (build.zig.zon).
+        with:
+          path: .zig-cache # ZIG_GLOBAL_CACHE_DIR (set by setup-zig).
+          key: ${{ github.job }}-${{ hashFiles('build.zig.zon') }}
 
       - run: mkdir -p build/ # build/ is used for shared log paths, see global ENV defs
       - run: zig build test_nlua0

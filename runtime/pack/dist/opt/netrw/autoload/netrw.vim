@@ -1,7 +1,7 @@
 " Creator:    Charles E Campbell
 " Previous Maintainer: Luca Saccarola <github.e41mv@aleeas.com>
 " Maintainer: This runtime file is looking for a new maintainer.
-" Last Change: 2026 Oct 14
+" Last Change: 2026 Dec 15
 " Copyright:  Copyright (C) 2016 Charles E. Campbell {{{1
 "             Permission is hereby granted to use and distribute this code,
 "             with or without modifications, provided that this copyright
@@ -2585,7 +2585,7 @@ endfunction
 " s:NetrwValidateHostname:  Validate that the hostname is valid {{{2
 " Input:
 "   hostname, may include an optional username and port number, e.g.
-"       user@hostname:port
+"   user@hostname:port
 "   allow a alphanumeric hostname or an IPv(4/6) address
 " Output:
 "  true if g:netrw_machine is valid according to RFC1123 #Section 2
@@ -2593,8 +2593,8 @@ function s:NetrwValidateHostname(hostname)
   " Username:
   let user_pat = '\%([a-zA-Z0-9._-]\+@\)\?'
   " Hostname: 1-64 chars, alphanumeric/dots/hyphens.
-  " No leading/trailing dots/hyphens.
-  let host_pat = '[a-zA-Z0-9_]\%([-a-zA-Z0-9._]\{0,62}[a-zA-Z0-9_]\)\?'
+  " No leading dots/hyphens; optional trailing dot for FQDNs.
+  let host_pat = '[a-zA-Z0-9_]\%([-a-zA-Z0-9._]\{0,62}[a-zA-Z0-9_]\)\?\.\?'
   " Port: 16 bit unsigned integer
   let port_pat = '\%(:\d\{1,5\}\)\?$'
 
@@ -8476,7 +8476,7 @@ function s:LocalFastBrowser()
     "    g:netrw_fastbrowse=0 : slow   speed, never re-use directory listing
     "                      =1 : medium speed, re-use directory listing for remote only
     "                      =2 : fast   speed, always re-use directory listing when possible
-    if g:netrw_fastbrowse <= 1 && !exists("#ShellCmdPost") && !exists("s:netrw_events")
+    if g:netrw_fastbrowse <= 1 && !exists("#AuNetrwEvent#ShellCmdPost") && !exists("s:netrw_events")
         let s:netrw_events= 1
         augroup AuNetrwEvent
             au!
@@ -8489,7 +8489,7 @@ function s:LocalFastBrowser()
 
     " user must have changed fastbrowse to its fast setting, so remove
     " the associated autocmd events
-    elseif g:netrw_fastbrowse > 1 && exists("#ShellCmdPost") && exists("s:netrw_events")
+    elseif g:netrw_fastbrowse > 1 && exists("#AuNetrwEvent#ShellCmdPost") && exists("s:netrw_events")
         unlet s:netrw_events
         augroup AuNetrwEvent
             au!
