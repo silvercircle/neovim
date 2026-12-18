@@ -3216,13 +3216,14 @@ describe('TUI', function()
     child_session:request('nvim_set_option_value', 'termsync', true, {})
     child_session:request('nvim_buf_set_lines', 0, 0, -1, true, { ('Ꝩ'):rep(21844), 'b' })
 
-    child_session:request('nvim__screenshot', dump)
-    poke_both_eventloop()
-    local raw = assert(read_file(dump))
-
-    local _, starts = raw:gsub('\027%[%?2026h', '')
-    local _, ends = raw:gsub('\027%[%?2026l', '')
-    eq({ 1, 1 }, { starts, ends })
+    local _, uis = child_session:request('nvim_list_uis')
+    child_session:request('nvim__screenshot', uis[1].chan, dump)
+    retry(nil, nil, function() -- Server writes the screenshot sent by the TUI.
+      local raw = assert(read_file(dump))
+      local _, starts = raw:gsub('\027%[%?2026h', '')
+      local _, ends = raw:gsub('\027%[%?2026l', '')
+      eq({ 1, 1 }, { starts, ends })
+    end)
   end)
 
   it('draws correctly when setting title overflows #30793', function()
@@ -5145,6 +5146,9 @@ describe('TUI bg color', function()
     retry(nil, nil, function()
       eq({ true, 'light' }, { session:request('nvim_eval', '&background') })
     end)
+    -- The TUI's mode 2031 (theme updates) request is written on its next flush.
+    session:request('nvim_command', 'echo "flushed"')
+    screen:expect({ any = 'flushed' })
     command('highlight clear Normal')
     command('set background=dark') -- flip the outer terminal at runtime
     retry(nil, nil, function()
@@ -5448,8 +5452,9 @@ describe('TUI client', function()
   it('validates UI events from server', function()
     clear()
     local server_pipe = new_pipename()
+    local dump = t.tmpname(false)
     -- Fake server: sends invalid events after the client attaches.
-    exec_lua(function(addr)
+    exec_lua(function(addr, dump)
       local function line(row, col, cells)
         return { 'grid_line', { 1, row, col, cells, false } }
       end
@@ -5475,6 +5480,7 @@ describe('TUI client', function()
         { 'mode_change', { 'normal', 1000 } },
         line(1, 0, { { 'o', 0 }, { 'k', 0 } }),
         { 'grid_cursor_goto', { 1, 1, 2 } },
+        { 'screenshot', { dump } }, -- Untrusted server can't write local files.
         { 'flush', {} },
       }
       _G.server = assert(vim.uv.new_pipe())
@@ -5498,7 +5504,7 @@ describe('TUI client', function()
           end
         end)
       end)
-    end, server_pipe)
+    end, server_pipe, dump)
     finally(function()
       exec_lua(function()
         for _, h in ipairs({ _G.conn, _G.server }) do
@@ -5523,6 +5529,7 @@ describe('TUI client', function()
     for _, event in ipairs({ 'grid_resize', 'grid_line', 'grid_scroll', 'hl_attr_define' }) do
       assert_log(("Invalid UI event: '%s' out of range"):format(event), testlog, 100)
     end
+    eq(nil, read_file(dump))
 
     -- UI client exits if the server sends invalid data.
     local function grid_line(text)
