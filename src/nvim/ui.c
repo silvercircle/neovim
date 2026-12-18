@@ -35,6 +35,7 @@
 #include "nvim/option_defs.h"
 #include "nvim/option_vars.h"
 #include "nvim/os/fs.h"
+#include "nvim/os/os.h"
 #include "nvim/os/os_defs.h"
 #include "nvim/os/time.h"
 #include "nvim/state_defs.h"
@@ -598,7 +599,9 @@ void ui_flush(void)
   if (*cwd != NUL && !strequal(cwd, ui_cwd)) {
     xfree(ui_cwd);
     ui_cwd = xstrdup(cwd);
-    ui_call_chdir(cstr_as_string(ui_cwd));
+    char host[UV_MAXHOSTNAMESIZE];
+    os_get_hostname(host, sizeof(host));
+    ui_call_chdir(cstr_as_string(ui_cwd), cstr_as_string(host));
   }
 
   static bool cursor_was_obscured = false;
