@@ -219,7 +219,7 @@ static size_t receive_msgpack(RStream *stream, const char *rbuf, size_t c, void 
   DLOG("ch %" PRIu64 ": parsing %zu bytes from msgpack Stream: %p",
        channel->id, c, (void *)stream);
 
-  if (c > 0) {
+  if (c > 0 && !unpacker_closed(channel->rpc.unpacker)) {
     Unpacker *p = channel->rpc.unpacker;
     p->read_ptr = rbuf;
     p->read_size = c;
@@ -259,7 +259,11 @@ static void parse_msgpack(Channel *channel)
   int loglevel = LOGLVL_ERR;
   while (unpacker_advance(p)) {
     if (p->type == kMessageTypeRedrawEvent) {
-      if (ui_client_attached) {
+      // Only the current server may drive the UI. During pending "connect", accept "error_exit".
+      bool accept = channel->id == ui_client_channel_id
+                    || (ui_client_channel_id == UINT64_MAX  // Pending "connect".
+                        && p->ui_handler.fn == ui_client_event_error_exit);
+      if (ui_client_attached && accept) {
         if (p->has_grid_line_event) {
           ui_client_event_raw_line(&p->grid_line_event);
           p->has_grid_line_event = false;

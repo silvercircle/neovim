@@ -383,6 +383,18 @@ describe(':terminal buffer', function()
     command('bd!')
   end)
 
+  it('deleting buffer with a pending write does not hang #42508', function()
+    feed([[<C-\><C-N>]])
+    exec_lua(function()
+      vim.fn.chansend(vim.bo.channel, 'pending write\n')
+      vim.api.nvim_buf_delete(0, { force = true })
+      vim.wait(1, function()
+        return false
+      end)
+    end)
+    assert_alive()
+  end)
+
   it('correct size when switching buffers', function()
     local term_buf = api.nvim_get_current_buf()
     command('file foo | enew | vsplit')
@@ -661,43 +673,22 @@ describe(':terminal buffer', function()
     skip(fn.executable('fish') == 0, 'missing "fish" command')
 
     local screen = Screen.new(50, 7)
-    screen:add_extra_attr_ids({
-      Blank = { background = Screen.colors.NvimLightGrey2 },
-      [100] = {
-        foreground = Screen.colors.NvimDarkGrey2,
-        background = Screen.colors.NvimLightGrey2,
-      },
-      [101] = {
-        foreground = Screen.colors.NvimLightGrey4,
-        background = Screen.colors.NvimLightGrey2,
-      },
-      [102] = {
-        foreground = Screen.colors.NvimDarkGrey2,
-        background = Screen.colors.NvimLightGrey4,
-      },
-    })
-    command('set shell=fish termguicolors')
-    command(('terminal %s -u NONE -i NONE'):format(fn.shellescape(nvim_prog)))
+    -- Stop fish ($PPID) first, so that it does not see its child stop. "true" prevents exec.
+    local cmd = [[sh -c 'echo started; kill -s STOP $PPID $$; echo resumed; read _'; true]]
+    fn.jobstart({ 'fish', '-c', cmd }, { term = true })
     command('startinsert')
     screen:expect([[
-      {Blank:^                                                  }|
-      {101:~}{Blank:                                                 }|*3
-      {102:[No Name]                       0,0-1          All}|
-      {Blank:                                                  }|
-      {5:-- TERMINAL --}                                    |
-    ]])
-    feed('<C-Z>')
-    screen:expect([[
-                                                        |*5
+      started                                           |
+                                                        |*4
       ^[Process suspended]                               |
       {5:-- TERMINAL --}                                    |
     ]])
     feed('<Space>')
     screen:expect([[
-      {Blank:^                                                  }|
-      {101:~}{Blank:                                                 }|*3
-      {102:[No Name]                       0,0-1          All}|
-      {100:                                                  }|
+      started                                           |
+      resumed                                           |
+      ^                                                  |
+                                                        |*3
       {5:-- TERMINAL --}                                    |
     ]])
   end)
@@ -1153,7 +1144,6 @@ describe(':terminal buffer', function()
           vim.g.did_termclose = {
             buftype = vim.bo[ev.buf].buftype,
             exitmsg = #vim.api.nvim_buf_get_extmarks(ev.buf, ns, 0, -1, {}),
-            deferred = #vim.api.nvim_get_autocmds({ event = 'TermOpen', buf = ev.buf }),
           }
         end,
       })
@@ -1219,6 +1209,17 @@ describe(':terminal buffer', function()
         end
       end)
     end
+  end)
+
+  it('shows "[Process exited]" if process exits before default TermOpen handler #43157', function()
+    -- Without --headless, Nvim waits for a UI before it creates the default autocmds, so this
+    -- TermOpen handler executes before the default one.
+    clear({ args_rm = { '--headless' } })
+    api.nvim_create_autocmd('TermOpen', {
+      command = [[call wait(10000, 'exists("g:did_termclose")')]],
+      nested = true,
+    })
+    check_term_rep('REPFAST', 200, 10000)
   end)
 
   it('scrollback is correct if buffer update callbacks poll for uv events', function()
